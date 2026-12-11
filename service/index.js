@@ -3,13 +3,15 @@ const cookieParser = require('cookie-parser');
 const bcrypt = require('bcryptjs');
 const uuid = require('uuid');
 const path = require('node:path');
+const { MongoClient } = require('mongodb');
 
 const app = express();
 const port = process.argv.length > 2 ? process.argv[2] : 4000;
 const authCookieName = 'token';
 
-// In-memory store until the database deliverable.
-const users = [];
+// MongoDB configuration
+let db;
+const dbConfig = require('./dbConfig.json');
 
 app.use(express.json());
 app.use(cookieParser());
@@ -27,15 +29,15 @@ apiRouter.post('/auth/create', async (req, res) => {
   if (!validCredentials(email, password)) {
     return res.status(400).send({ msg: 'Enter an email and a password of at most 72 UTF-8 bytes.' });
   }
-  if (findUser('email', email)) {
+  if (await findUser('email', email)) {
     return res.status(409).send({ msg: 'Existing user' });
   }
 
   const passwordHash = await bcrypt.hash(password, 10);
-  if (findUser('email', email)) {
+  if (await findUser('email', email)) {
     return res.status(409).send({ msg: 'Existing user' });
   }
-  const user = createUser(email, passwordHash);
+  const user = await createUser(email, passwordHash);
   setAuthCookie(res, user.token);
   res.send({ email: user.email });
 });
@@ -45,19 +47,20 @@ apiRouter.post('/auth/login', async (req, res) => {
   if (!validCredentials(email, password)) {
     return res.status(400).send({ msg: 'Enter an email and a password of at most 72 UTF-8 bytes.' });
   }
-  const user = email ? findUser('email', email) : null;
+  const user = email ? await findUser('email', email) : null;
   if (user && (await bcrypt.compare(password ?? '', user.password))) {
     user.token = uuid.v4();
+    await db.collection('users').updateOne({ _id: user._id }, { $set: { token: user.token } });
     setAuthCookie(res, user.token);
     return res.send({ email: user.email });
   }
   res.status(401).send({ msg: 'Unauthorized' });
 });
 
-apiRouter.delete('/auth/logout', (req, res) => {
-  const user = findUser('token', req.cookies[authCookieName]);
+apiRouter.delete('/auth/logout', async (req, res) => {
+  const user = await findUser('token', req.cookies[authCookieName]);
   if (user) {
-    delete user.token;
+    await db.collection('users').updateOne({ _id: user._id }, { $unset: { token: '' } });
   }
   res.clearCookie(authCookieName);
   res.status(204).end();
@@ -68,58 +71,72 @@ apiRouter.get('/user/me', verifyAuth, (req, res) => {
   res.send({ email: req.user.email });
 });
 
-apiRouter.post('/data/import', verifyAuth, (req, res) => {
+apiRouter.post('/data/import', verifyAuth, async (req, res) => {
   const { ingredients, favorites, recent } = req.body ?? {};
   if (!isIngredientList(ingredients) || !isIdList(favorites) || !isIdList(recent)) {
     return res.status(400).send({ msg: 'Invalid imported data' });
   }
+  
   const existingNames = new Set(req.user.ingredients.map((item) => item.name.trim().toLowerCase()));
-  req.user.ingredients.push(...ingredients.filter((item) => {
+  const newIngredients = ingredients.filter((item) => {
     const name = item.name.trim().toLowerCase();
     if (existingNames.has(name)) return false;
     existingNames.add(name);
     return true;
-  }));
-  req.user.favorites = [...new Set([...req.user.favorites.map(String), ...favorites.map(String)])];
-  req.user.recentlyViewed = [...new Set([...req.user.recentlyViewed.map(String), ...recent.map(String)])].slice(0, 5);
-  res.send({ ingredients: req.user.ingredients, favorites: req.user.favorites, recent: req.user.recentlyViewed });
+  });
+  
+  const updatedIngredients = [...req.user.ingredients, ...newIngredients];
+  const updatedFavorites = [...new Set([...req.user.favorites.map(String), ...favorites.map(String)])];
+  const updatedRecent = [...new Set([...req.user.recentlyViewed.map(String), ...recent.map(String)])].slice(0, 5);
+  
+  await db.collection('users').updateOne(
+    { _id: req.user._id },
+    {
+      $set: {
+        ingredients: updatedIngredients,
+        favorites: updatedFavorites,
+        recentlyViewed: updatedRecent,
+      }
+    }
+  );
+  
+  res.send({ ingredients: updatedIngredients, favorites: updatedFavorites, recent: updatedRecent });
 });
 
 apiRouter.get('/ingredients', verifyAuth, (req, res) => {
   res.send(req.user.ingredients);
 });
 
-apiRouter.put('/ingredients', verifyAuth, (req, res) => {
+apiRouter.put('/ingredients', verifyAuth, async (req, res) => {
   if (!isIngredientList(req.body)) {
     return res.status(400).send({ msg: 'Ingredients must be a valid list' });
   }
-  req.user.ingredients = req.body;
-  res.send(req.user.ingredients);
+  await db.collection('users').updateOne({ _id: req.user._id }, { $set: { ingredients: req.body } });
+  res.send(req.body);
 });
 
-// Favorites and recently viewed are lists of recipe IDs.
 apiRouter.get('/favorites', verifyAuth, (req, res) => {
   res.send(req.user.favorites);
 });
 
-apiRouter.put('/favorites', verifyAuth, (req, res) => {
+apiRouter.put('/favorites', verifyAuth, async (req, res) => {
   if (!isIdList(req.body)) {
     return res.status(400).send({ msg: 'Favorites must be a list of recipe IDs' });
   }
-  req.user.favorites = req.body;
-  res.send(req.user.favorites);
+  await db.collection('users').updateOne({ _id: req.user._id }, { $set: { favorites: req.body } });
+  res.send(req.body);
 });
 
 apiRouter.get('/recent', verifyAuth, (req, res) => {
   res.send(req.user.recentlyViewed);
 });
 
-apiRouter.put('/recent', verifyAuth, (req, res) => {
+apiRouter.put('/recent', verifyAuth, async (req, res) => {
   if (!isIdList(req.body)) {
     return res.status(400).send({ msg: 'Recently viewed must be a list of recipe IDs' });
   }
-  req.user.recentlyViewed = req.body;
-  res.send(req.user.recentlyViewed);
+  await db.collection('users').updateOne({ _id: req.user._id }, { $set: { recentlyViewed: req.body } });
+  res.send(req.body);
 });
 
 apiRouter.use((_req, res) => {
@@ -144,7 +161,7 @@ function validCredentials(email, password) {
     && Buffer.byteLength(password, 'utf8') <= 72;
 }
 
-function createUser(email, passwordHash) {
+async function createUser(email, passwordHash) {
   const user = {
     email: normalizeEmail(email),
     password: passwordHash,
@@ -153,22 +170,24 @@ function createUser(email, passwordHash) {
     favorites: [],
     recentlyViewed: [],
   };
-  users.push(user);
+  const result = await db.collection('users').insertOne(user);
+  user._id = result.insertedId;
   return user;
 }
 
-function findUser(field, value) {
+async function findUser(field, value) {
   if (!value) return null;
   const target = field === 'email' ? normalizeEmail(value) : value;
-  return users.find((u) => u[field] === target) ?? null;
+  const query = field === 'email' ? { email: target } : { token: target };
+  return await db.collection('users').findOne(query);
 }
 
 function normalizeEmail(email) {
   return String(email).trim().toLowerCase();
 }
 
-function verifyAuth(req, res, next) {
-  const user = findUser('token', req.cookies[authCookieName]);
+async function verifyAuth(req, res, next) {
+  const user = await findUser('token', req.cookies[authCookieName]);
   if (!user) {
     return res.status(401).send({ msg: 'Unauthorized' });
   }
@@ -191,10 +210,30 @@ app.use((req, res, next) => {
   res.sendFile('index.html', { root: 'public' });
 });
 
-if (require.main === module) {
-  app.listen(port, () => {
-    console.log(`Listening on port ${port}`);
-  });
+// Initialize MongoDB connection and start server
+async function start() {
+  try {
+    const mongoClient = new MongoClient(dbConfig.connectionString);
+    await mongoClient.connect();
+    console.log('Connected to MongoDB');
+    
+    db = mongoClient.db(dbConfig.dbName);
+    
+    // Create indexes for better performance
+    await db.collection('users').createIndex({ email: 1 }, { unique: true });
+    await db.collection('users').createIndex({ token: 1 });
+    
+    if (require.main === module) {
+      app.listen(port, () => {
+        console.log(`Listening on port ${port}`);
+      });
+    }
+  } catch (err) {
+    console.error('Failed to connect to MongoDB:', err);
+    process.exit(1);
+  }
 }
+
+start();
 
 module.exports = app;

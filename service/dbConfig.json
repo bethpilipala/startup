@@ -1,0 +1,4 @@
+{
+  "connectionString": "mongodb://bethperkcan_db_user:hAOsoPPq1F5yoXk5@ac-elqgbsd-shard-00-00.2f9dbpm.mongodb.net:27017,ac-elqgbsd-shard-00-01.2f9dbpm.mongodb.net:27017,ac-elqgbsd-shard-00-02.2f9dbpm.mongodb.net:27017/?ssl=true&replicaSet=atlas-gzxdqr-shard-0&authSource=admin",
+  "dbName": "startup-db"
+}
