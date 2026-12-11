@@ -42,7 +42,7 @@ function IngredientTable({ headingId, title, records, onSortChange, onEdit, onDe
   return (
     <section className="ingredients-section">
       <h2 id={headingId}>{title}</h2>
-      <table aria-labelledby={headingId}>
+      <table className="ingredient-table" aria-labelledby={headingId}>
         <thead>
           <tr>
             <th scope="col" className="ingredient-sort-heading">

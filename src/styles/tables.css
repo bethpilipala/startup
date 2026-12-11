@@ -1,25 +1,53 @@
-main > section table {
+.ingredient-table {
     width: 100%;
     border-collapse: collapse;
     text-align: left;
 }
 
-main > section th,
-main > section td {
-    padding: 0.7rem 0.8rem;
-    border-bottom: 1px solid var(--line);
+.ingredient-table th,
+.ingredient-table td {
+    padding: 1rem;
+    border-bottom: 1px solid #e0e0e0;
 }
 
-main > section th {
-    background: var(--sage-lightest);
-    color: var(--olive);
-    font-weight: 700;
+.ingredient-table th {
+    background-color: #f5f5f5;
+    color: #333;
+    font-weight: 600;
+    font-size: 0.9rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
 }
 
-main > section tbody tr:nth-child(even) {
-    background: var(--cream-light);
+.ingredient-table tbody tr:hover {
+    background-color: #fafafa;
 }
 
-main > section tbody tr:last-child td {
-    border-bottom: 0;
+.ingredient-table tbody td {
+    color: #555;
+    font-size: 0.95rem;
+}
+
+.ingredient-table tbody td:first-child {
+    font-weight: 500;
+    color: #333;
+}
+
+.ingredient-actions .btn {
+    padding: 0.5rem 0.75rem;
+    font-size: 0.85rem;
+    margin-right: 0.5rem;
+}
+
+.ingredients-section {
+    margin-top: 2rem;
+    margin-bottom: 2rem;
+}
+
+.ingredients-section h2 {
+    margin-bottom: 1rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 2px solid #333;
+    color: #333;
+    font-size: 1.2rem;
 }

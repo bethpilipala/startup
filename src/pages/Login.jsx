@@ -65,7 +65,6 @@ export default function Login({ onAuthenticate }) {
             value={password}
             onChange={(event) => setPassword(event.target.value)}
           />
-          <p className="login-forgot-password">{strings.login.forgotPasswordNotice}</p>
         </div>
         <div className="login-actions">
           <button className="btn" type="submit" value="login" disabled={pending}>{strings.login.submitButton}</button>
