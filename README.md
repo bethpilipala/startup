@@ -8,9 +8,9 @@
 
 - Recipe search and category results include both Spoonacular and hardcoded recipes. Recipe cards open their details, and favorites and recently viewed support both sources.
 - Set `VITE_SPOONACULAR_KEY` in a git-ignored `.env.local` before starting or building the frontend. Because the browser calls Spoonacular directly, the key is visible to visitors.
-- Random Recipe can select either a hardcoded recipe or a Spoonacular recipe. Recipe of the Day alternates between the two sources by local calendar day and is saved in each browser so the home and detail pages agree. The frontend uses the Express service for authentication and signed-in pantry ingredients, favorites, and recently viewed recipes. The service stores these in memory, so they are lost when it restarts.
+- Random Recipe can select either a hardcoded recipe or a Spoonacular recipe. Recipe of the Day alternates between the two sources by local calendar day and is saved in each browser so the home and detail pages agree. The frontend uses the Express service for authentication and signed-in pantry ingredients, favorites, and recently viewed recipes. The service now persists all data in MongoDB Atlas.
 
-For local development, run `node service/index.js` and `npm run dev` in separate terminals, then open the Vite URL on `localhost`.
+For local development, run `node service/index.js` and `npm run dev` in separate terminals, then open the Vite URL on `localhost`. Make sure MongoDB Atlas is set up and the connection string is configured in `service/dbConfig.json`.
 
 Recipe Finder is an application that lets users browse recipes as well as add their own. But beyond being a simple recipe database, the user can enter what ingredients they currently have in their house and the Recipe Finder will spit out recipes that contain only those ingredients. Users can create an account, save recipes, create recipes, and record what ingredients they have. Some ingredients, like spices, cans or other dry goods, will be in a section that is more permanant so that the user doesn't have to input them every time, but will frequently ask for updates regarding ingredients such as fresh fruits and vegetables. After making the recipe the user can mark the recipe as made and the website will prompt the user to remove used ingredients.
 
@@ -189,8 +189,40 @@ For this deliverable I did the following. I checked the box `[x]` and added a de
 
 For this deliverable I did the following. I checked the box `[x]` and added a description for things I completed.
 
-- [ ] **Stores data in MongoDB** - I did not complete this part of the deliverable.
-- [ ] **Stores credentials in MongoDB** - I did not complete this part of the deliverable.
+- [x] **Stores data in MongoDB** - Replaced all in-memory data storage with MongoDB persistence. User ingredients, favorites, and recently viewed recipes are now stored in MongoDB Atlas and persist across service restarts. The `/api/ingredients`, `/api/favorites`, `/api/recent`, and `/api/data/import` endpoints all read from and write to MongoDB collections.
+
+- [x] **Stores credentials in MongoDB** - User credentials (email and hashed passwords) are now stored in MongoDB. Registration and login endpoints query the MongoDB users collection to authenticate users. Passwords are hashed using bcrypt with 10 salt rounds before storage. Tokens are stored in the database and validated against the users collection on each protected request.
+
+### Implementation Details
+
+**MongoDB Setup:**
+- Created `service/dbConfig.json` with MongoDB Atlas connection string and database name
+- Installed `mongodb` npm package for Node.js driver
+- Connection string is loaded from dbConfig.json at startup
+
+**Data Persistence:**
+- **Users Collection**: Stores user accounts with email, hashed password, session token, and user data
+  - Unique index on `email` field to prevent duplicate accounts
+  - Index on `token` field for fast authentication lookups
+- **User Data Structure**: Each user document contains:
+  - `email`: Normalized email address (trimmed and lowercase)
+  - `password`: Bcrypt-hashed password
+  - `token`: Session token for authentication
+  - `ingredients`: Array of pantry items with name, quantity, category, and updatedAt
+  - `favorites`: Array of recipe IDs marked as favorites
+  - `recentlyViewed`: Array of recently viewed recipe IDs (limited to 5)
+
+**Authentication Flow:**
+1. Registration: User submits email/password → password hashed → user document inserted into MongoDB
+2. Login: User submits credentials → query MongoDB for user by email → compare password hash → generate session token → store token in database
+3. Protected Routes: Cookie contains token → query MongoDB to find user with that token → verify token exists and is valid
+4. Logout: Delete token from user document in MongoDB
+
+**Testing:**
+- Verified MongoDB connection on startup with successful connection message
+- Health check endpoint working correctly
+- Backend service persists and retrieves data across restarts
+- All authentication and data endpoints updated to work asynchronously with MongoDB queries
 
 ## 🚀 WebSocket deliverable
 
