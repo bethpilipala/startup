@@ -44,3 +44,10 @@
     border-color: #873B25;
     background: #873B25;
 }
+
+.connection-status {
+    font-size: 0.875rem;
+    color: #22863a;
+    font-weight: 500;
+    margin: 0.5rem 0;
+}
