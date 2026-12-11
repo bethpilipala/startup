@@ -4,6 +4,8 @@ const bcrypt = require('bcryptjs');
 const uuid = require('uuid');
 const path = require('node:path');
 const { MongoClient } = require('mongodb');
+const WebSocket = require('ws');
+const http = require('http');
 
 const app = express();
 const port = process.argv.length > 2 ? process.argv[2] : 4000;
@@ -224,7 +226,56 @@ async function start() {
     await db.collection('users').createIndex({ token: 1 });
     
     if (require.main === module) {
-      app.listen(port, () => {
+      const server = http.createServer(app);
+      const wss = new WebSocket.Server({ server });
+  
+      // Store WebSocket connections
+      const connections = [];
+
+      // Handle new WebSocket connections
+      wss.on('connection', (ws) => {
+        connections.push(ws);
+        console.log(`Client connected. Total connections: ${connections.length}`);
+    
+        // Send welcome message
+        ws.send(JSON.stringify({ type: 'connection', message: 'Connected to server' }));
+
+        // Handle incoming messages from clients
+        ws.on('message', (data) => {
+          try {
+            const message = JSON.parse(data);
+            console.log('Received message:', message);
+        
+            // Broadcast to all connected clients
+            connections.forEach((client) => {
+              if (client.readyState === WebSocket.OPEN) {
+                client.send(JSON.stringify({
+                  type: 'message',
+                  data: message
+                }));
+              }
+            });
+          } catch (err) {
+            console.error('Error parsing message:', err);
+          }
+        });
+
+        // Handle client disconnect
+        ws.on('close', () => {
+          const index = connections.indexOf(ws);
+          if (index > -1) {
+            connections.splice(index, 1);
+          }
+          console.log(`Client disconnected. Total connections: ${connections.length}`);
+        });
+
+        // Handle WebSocket errors
+        ws.on('error', (error) => {
+          console.error('WebSocket error:', error);
+        });
+      });
+
+      server.listen(port, () => {
         console.log(`Listening on port ${port}`);
       });
     }
