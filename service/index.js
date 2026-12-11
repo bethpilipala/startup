@@ -20,7 +20,8 @@ app.use(cookieParser());
 
 const apiRouter = express.Router();
 app.use('/api', apiRouter);
-app.use(express.static('public'));
+// Static file serving is handled by Vite during development and by deployment script in production
+// app.use(express.static('public'));
 
 apiRouter.get('/health', (_req, res) => {
   res.send({ status: 'ok' });
@@ -205,13 +206,6 @@ function setAuthCookie(res, token) {
   });
 }
 
-app.use((req, res, next) => {
-  if (!['GET', 'HEAD'].includes(req.method) || path.extname(req.path) || !req.accepts('html')) {
-    return next();
-  }
-  res.sendFile('index.html', { root: 'public' });
-});
-
 // Initialize MongoDB connection and start server
 async function start() {
   try {
@@ -236,9 +230,6 @@ async function start() {
       wss.on('connection', (ws) => {
         connections.push(ws);
         console.log(`Client connected. Total connections: ${connections.length}`);
-    
-        // Send welcome message
-        ws.send(JSON.stringify({ type: 'connection', message: 'Connected to server' }));
 
         // Handle incoming messages from clients
         ws.on('message', (data) => {

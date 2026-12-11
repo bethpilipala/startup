@@ -5,8 +5,14 @@ const reconnectDelay = 3000;
 
 const getWebSocketUrl = () => {
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-  const host = window.location.host;
-  return `${protocol}//${host}`;
+  
+  // During development, connect to backend on port 4000
+  // In production, connect to same host as frontend
+  if (window.location.hostname === 'localhost') {
+    return `${protocol}//localhost:4000`;
+  }
+  
+  return `${protocol}//${window.location.host}`;
 };
 
 export const connectWebSocket = (onMessage, onConnect, onDisconnect) => {

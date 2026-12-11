@@ -99,6 +99,41 @@ Recipe detail pages can scale ingredient quantities and serving counts to half, 
 
 The backend lives in `service/` (Express on port 4000, its own `package.json`). Vite proxies `/api` to it during development. Accounts use bcrypt-hashed passwords and an httpOnly auth cookie, and ingredients, favorites, and recently viewed recipe IDs are exposed as endpoints that require that cookie. All of this is now persisted in MongoDB Atlas.
 
+## WebSocket Implementation
+
+Added real-time communication to the startup using WebSocket (ws library).
+
+**Backend changes:**
+- Installed `ws` package for WebSocket support
+- Converted Express app to run on HTTP server with WebSocket listener
+- Implemented connection, message, disconnect, and error event handlers
+- Messages are broadcast to all connected clients
+- Connection state is logged for debugging
+
+**Frontend changes:**
+- Created `src/services/websocket.js` service with connection and messaging utilities
+- Implemented automatic reconnection logic (5 retry attempts with 3-second delays)
+- Updated ActivityFeed component to connect to WebSocket on mount
+- Messages received from server are displayed as new activity items
+- Maintains fallback to simulated activities during development
+
+**Configuration:**
+- Updated `vite.config.js` to proxy WebSocket requests during development
+- Added WebSocket proxy rules for real-time communication debugging
+- Configured `ws: true` on proxy targets to enable WebSocket upgrade
+
+**UI/Branding:**
+- Added developer name (Beth Pilipala) to header
+- Added prominent GitHub repository link to header
+- Styled header with professional layout and hover effects
+- Proper security attributes on external links (noopener, noreferrer)
+
+**Key learnings:**
+- WebSocket connections require proper proxy configuration during development
+- Reconnection logic is essential for handling network interruptions
+- Broadcasting messages ensures all connected clients see real-time updates
+- Connection status indicators help users understand app state
+
 ## Startup DB - MongoDB Integration
 
 ### MongoDB Atlas Setup

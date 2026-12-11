@@ -89,36 +89,3 @@ main > section h2 {
     object-fit: cover;
     object-position: center;
 }
-
-.header-info {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 1rem;
-    padding: 0.5rem 1rem;
-    font-size: 0.9rem;
-}
-
-.developer-name {
-    margin: 0;
-    color: var(--olive);
-    font-weight: 500;
-}
-
-.github-link {
-    color: var(--terracotta);
-    text-decoration: none;
-    font-weight: 600;
-    transition: color 150ms ease;
-}
-
-.github-link:hover {
-    color: #873B25;
-    text-decoration: underline;
-}
-
-.github-link:focus-visible {
-    outline: 2px solid var(--terracotta);
-    outline-offset: 2px;
-    border-radius: 4px;
-}
