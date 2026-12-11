@@ -237,37 +237,6 @@ button.recipe-results-back {
     margin-bottom: 1.5rem;
 }
 
-.github-link-section {
-    margin: 1.5rem 0;
-    padding: 1rem;
-    border: 2px solid var(--sage-dark);
-    border-radius: 8px;
-    background: var(--sage-lightest);
-}
-
-.github-link-section h2 {
-    margin-top: 0;
-    color: var(--sage-dark);
-}
-
-.github-link-section a {
-    color: var(--terracotta);
-    font-weight: 700;
-    text-decoration: none;
-}
-
-.github-link-section a:hover,
-.github-link-section a:focus-visible {
-    text-decoration: underline;
-    color: var(--terracotta-dark);
-}
-
-.github-link-section a:focus-visible {
-    outline: 3px solid var(--sage-dark);
-    outline-offset: 3px;
-    border-radius: 3px;
-}
-
 .home-intro {
     margin: 1.75rem auto;
     padding: 1rem 0.5rem;

@@ -12,15 +12,6 @@ export default function Home() {
       <p className="home-intro">
         {strings.home.intro}
       </p>
-      <section className="github-link-section" aria-labelledby="github-link-heading">
-        <h2 id="github-link-heading">Source Code</h2>
-        <p>
-          View this project on GitHub:{" "}
-          <a href="https://github.com/bethpilipala/startup" target="_blank" rel="noopener noreferrer">
-            bethpilipala/startup
-          </a>
-        </p>
-      </section>
       <section className="recipe-of-the-day" aria-labelledby="recipe-of-the-day-heading">
         <h2 id="recipe-of-the-day-heading">{strings.home.recipeOfTheDayHeading}</h2>
         {loading && <p role="status">{strings.recipes.loadingRecipes}</p>}
