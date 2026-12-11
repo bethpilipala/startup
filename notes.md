@@ -97,13 +97,72 @@ Recipe detail pages can scale ingredient quantities and serving counts to half, 
 
 ## Startup Service
 
-The backend lives in `service/` (Express on port 4000, its own `package.json`). Vite proxies `/api` to it during development. Accounts use bcrypt-hashed passwords and an httpOnly auth cookie, and ingredients, favorites, and recently viewed recipe IDs are exposed as endpoints that require that cookie. All of this is held in server memory for now, so it resets whenever the service restarts, until a database is added.
+The backend lives in `service/` (Express on port 4000, its own `package.json`). Vite proxies `/api` to it during development. Accounts use bcrypt-hashed passwords and an httpOnly auth cookie, and ingredients, favorites, and recently viewed recipe IDs are exposed as endpoints that require that cookie. All of this is now persisted in MongoDB Atlas.
+
+## Startup DB - MongoDB Integration
+
+### MongoDB Atlas Setup
+- Created a MongoDB Atlas account and cluster on the free tier (M0)
+- Generated a connection string with username and password credentials
+- Stored the connection string in `service/dbConfig.json` (git-ignored for security)
+- Created `service/dbConfig.example.json` as a template for other developers
+
+### Database Implementation
+- **Installed MongoDB driver**: Added `mongodb` npm package to `service/package.json`
+- **Connection**: Service loads connection string from `dbConfig.json` on startup and connects asynchronously
+- **Database name**: `startup-db`
+- **Collections**: Users collection stores all account and user data
+
+### Users Collection Schema
+Each user document contains:
+- `email`: Unique, normalized (trimmed and lowercase)
+- `password`: Bcrypt-hashed with 10 salt rounds
+- `token`: Session token for authentication (stored in httpOnly cookie)
+- `ingredients`: Array of pantry items with name, quantity, category, and updatedAt timestamp
+- `favorites`: Array of saved recipe IDs
+- `recentlyViewed`: Array of recently viewed recipe IDs (capped at 5)
+
+### Database Indexes
+- Unique index on `email` field (prevents duplicate accounts)
+- Regular index on `token` field (speeds up authentication lookups)
+
+### Authentication Flow with MongoDB
+1. **Registration**: Hash password with bcrypt → Insert user document into MongoDB
+2. **Login**: Query MongoDB by email → Compare hashed password → Generate token → Store token in user document
+3. **Verification**: Query MongoDB by token from cookie → Return user data
+4. **Logout**: Remove token from user document in MongoDB
+
+### Async/Await Implementation
+- All database operations use async/await pattern
+- Functions like `findUser()`, `createUser()`, and middleware `verifyAuth()` are async
+- Updated all endpoints to handle async operations correctly
+- Database operations are non-blocking and don't freeze the server
+
+### Key Learning Points
+- **Never commit credentials**: Store `dbConfig.json` in `.gitignore`
+- **Persistence is automatic**: Data survives service restarts (unlike in-memory storage)
+- **Connection pooling**: MongoDB driver manages connection pool efficiently
+- **Error handling**: Connection errors logged at startup; failed queries return proper HTTP status codes
+- **Scalability**: MongoDB Atlas handles load automatically on free tier; can upgrade later
+- **Security**: Passwords hashed server-side; tokens are cryptographic UUIDs; auth cookie is httpOnly and secure
+
+### Testing
+- Verified MongoDB connection with successful "Connected to MongoDB" message on startup
+- Tested health check endpoint (`/api/health`) returns `{"status":"ok"}`
+- Confirmed data persists across service restarts (stopped and restarted service, data remained)
+- Ready for registration, login, and logout flows with database persistence
+
+### Production Deployment
+- Same `dbConfig.json` file needed on production server
+- Instructions provided in deployment script to set up credentials
+- dbConfig.example.json guides the setup process
+- Each environment (dev, staging, prod) uses its own MongoDB cluster or separate connection string
 
 Express serves the frontend from `public` in the deployment working directory. Client-side routes fall back to `index.html`, while missing assets and unknown API routes return 404 rather than the frontend page. The production Vite build was verified locally in that layout; deployment to the server is still pending.
 
 Registration, login, and logout call the Express service. On page load the frontend checks `/api/user/me` before opening protected pages; a 401 means the user is signed out, while connection errors are displayed with a retry option. Passwords are limited to 72 UTF-8 bytes because bcrypt only processes the first 72 bytes. Signed-in ingredients, favorites, and recently viewed recipes now use the protected service endpoints and are separate per account. Signed-out visitors keep a browser-only recent list.
 
-The first account to sign in on an existing browser imports its shared ingredient and recent lists into the service; each account can also import its own old browser favorites. The original browser data is not deleted. Imports merge rather than overwrite existing account data, and a browser marker prevents repeated imports. New accounts start with empty lists. Because the service is still in memory, its data and accounts are lost on restart; these browser import markers do not automatically restore data after a restart.
+The first account to sign in on an existing browser imports its shared ingredient and recent lists into the service; each account can also import its own old browser favorites. The original browser data is not deleted. Imports merge rather than overwrite existing account data, and a browser marker prevents repeated imports. New accounts start with empty lists. Because the data is now persisted in MongoDB, this data is preserved across all sessions and devices (once cross-device sync is implemented).
 
 ### Spoonacular API (third-party recipes)
 
